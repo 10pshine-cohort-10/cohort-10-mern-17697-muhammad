@@ -1,37 +1,41 @@
-import { useEffect, useState,type SubmitEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import {POSTRequestHandler} from "./api";
+import { POSTRequestHandler, type LoginPayload } from "./api";
 import "./loginScreen.css";
 
 export default function LoginScreen() {
-  const navigate=useNavigate()
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   useEffect(() => {
     document.title = "Login";
   }, []);
-  async function handleSubmit(e:SubmitEvent<HTMLFormElement>) {
+  async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
-    setErr("")
-    const formdata=new FormData(e.currentTarget)
-    const result=await POSTRequestHandler("/auth/login",{
-      email:formdata.get("email"),
-      password:formdata.get("password")
-    },"include")
-    if(Array.isArray(result)){
-      const [status,_]=result
-      if(status==200){
-        navigate("/home" ,{replace:true})
+    setErr("");
+    const formdata = new FormData(e.currentTarget);
+    const result = await POSTRequestHandler<LoginPayload>(
+      "/auth/login",
+      {
+        email: String(formdata.get("email") ?? ""),
+        password: String(formdata.get("password") ?? ""),
+      },
+      "include",
+    );
+    if (Array.isArray(result)) {
+      const [status, _] = result;
+      if (status == 200) {
+        navigate("/home", { replace: true });
       }
-      if(status==401){
-        setErr("Invalid Credentials")
+      if (status == 401) {
+        setErr("Invalid Credentials");
       }
-       setLoading(false)
-      return
+      setLoading(false);
+      return;
     }
-    setLoading(false)
-    setErr(result)
+    setLoading(false);
+    setErr(result);
   }
   return (
     <>

@@ -1,9 +1,21 @@
 const API_URL = "http://localhost:3000";
-export async function POSTRequestHandler(
+
+export interface SignupPayload {
+  email: string;
+  password: string;
+  name: string;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+type ApiResponse = [number, unknown] | string;
+export async function POSTRequestHandler<T>(
   endpoint: string,
-  data: any,
+  data: T,
   credentials: "include" | undefined = undefined,
-) {
+): Promise<ApiResponse> {
   try {
     const response = await fetch(API_URL + endpoint, {
       method: "POST",
@@ -21,7 +33,7 @@ export async function POSTRequestHandler(
 export async function GETRequestHandler(
   endpoint: string,
   credentials: "include" | undefined = undefined,
-) {
+): Promise<ApiResponse> {
   try {
     const response = await fetch(API_URL + endpoint, {
       credentials,
