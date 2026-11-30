@@ -1,4 +1,5 @@
 import mailer from "nodemailer";
+import logger from "./logger.js";
 const transporter = mailer.createTransport({
   secure: true,
   host: "smtp.google.com",
@@ -15,6 +16,6 @@ export default function sendMail(to: string, subject: string, html: string) {
       subject,
       html,
     })
-    .then(() => console.log("Email sent to ", to))
-    .catch(() => console.log("Couldn't send mail to ", to));
+    .then(() => logger.info(`Email sent to ${to}`))
+    .catch(() => logger.error(`Couldn't send mail to ${to}`));
 }
