@@ -1,0 +1,75 @@
+* {
+  padding: 0;
+  margin: 0;
+}
+.grid-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+}
+#aurora-bg {
+  position: absolute;
+  height: 90%;
+  width: 50%;
+}
+#aurora-text {
+  position: absolute;
+  bottom: 16%;
+  left: 5%;
+  font-size: 2.5rem;
+  font-family: "Space Grotesk";
+}
+#hero-icon {
+  position: absolute;
+  top: 3%;
+  background: transparent;
+}
+#right-column {
+  background-color: #f1f7ec;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+#left-column {
+  background-color: #36453a;
+}
+.toggle {
+  display: flex;
+  position: absolute;
+   width: 25%;
+  top:20%;
+  background: #e3ecdf;
+  border-radius: 7px;
+  padding: 3px;
+}
+
+.toggle button {
+  flex: 1;
+  z-index: 1;
+  border: none;
+  background: transparent;
+  padding: 7px;
+  cursor: pointer;
+  font-family: "Space Grotesk";
+}
+
+.slider {
+  position: absolute;
+  width: 50%;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  background: white;
+  border-radius: 5px;
+  transition: transform 0.3s ease;
+}
+
+.slider.signup {
+  transform: translateX(96%);
+}
+#right-column:has(.long-content) {
+  justify-content: flex-start;
+  padding-top: 12rem;
+  box-sizing: border-box;
+}

@@ -1,0 +1,39 @@
+body {
+  font-family: "Space Grotesk";
+}
+#content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 50%;
+}
+.form-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  gap: 1rem;
+}
+.form-container .form-group {
+  width: 100%;
+}
+#heading {
+  align-self: flex-start;
+}
+#heading p {
+  color: #5e665e;
+  font-size: 0.8rem;
+}
+#heading h2 {
+  margin-bottom: 0;
+}
+label {
+  font-size: 0.9rem;
+}
+.form-container button{
+    background-color: #ff9a55;
+}
+#err{
+  color: red;
+}
