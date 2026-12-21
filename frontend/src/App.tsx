@@ -8,7 +8,7 @@ export default function App(){
   const navigate=useNavigate()
   const [err,setErr]=useState("")
   useEffect(()=>{(async()=>{
-    const result=await GETRequestHandler("/auth/me","include")
+    const result=await GETRequestHandler("/auth/me")
     if(Array.isArray(result)){
       const [status,_]=result
       if(status==200){

@@ -1,16 +1,29 @@
 import dotenv from "dotenv";
 import mongoose from "mongoose";
-import express from "express";
+import express, { type NextFunction } from "express";
 import MongoStore from "connect-mongo";
 import session from "express-session";
-import morgan from "morgan";
 import authRoutes from "./routes/auth.routes.js";
+import logger from "./utils/logger.js";
 import cors from "cors";
+import { pinoHttp } from "pino-http";
+import { isAuthenticated } from "./routes/auth.routes.js";
+import noteRoutes from "./routes/notes.routes.js"
 
 dotenv.config();
 const app = express();
 app.use(express.json());
-app.use(morgan("dev"));
+app.use(
+  pinoHttp({
+    logger,
+    customLogLevel: (_, res, err) => {
+      if (err || res.statusCode >= 500) return "error";
+      if (res.statusCode >= 400) return "warn";
+      return "info";
+    },
+  }),
+);
+
 app.use(
   cors({
     credentials: true,
@@ -21,9 +34,9 @@ app.use(
 try {
   await mongoose
     .connect(process.env.MONGO_URI!)
-    .then(() => console.log("Database Connection Successful!"));
-} catch (_) {
-  console.log("Database Connection Failed!");
+    .then(() => logger.info("Database Connection Successful!"));
+} catch (err) {
+  logger.fatal({ err }, "Database Connection Failed!");
   process.exit(1);
 }
 
@@ -41,15 +54,15 @@ app.use(
     cookie: {
       httpOnly: true,
       maxAge: 7 * 24 * 60 * 60 * 1000,
-      secure:process.env.NODE_ENV=="production",
-      sameSite:"lax"
+      secure: process.env.NODE_ENV == "production",
+      sameSite: "lax",
     },
   }),
 );
 
 app.use("/auth", authRoutes);
-app.get("/hello",(_,res)=>res.send("Hello"))
+app.use("/notes",isAuthenticated,noteRoutes)
 
 app.listen(process.env.PORT, () =>
-  console.log(`Server running on port ${process.env.PORT}`),
+  logger.info(`Server running on port ${process.env.PORT}`),
 );
