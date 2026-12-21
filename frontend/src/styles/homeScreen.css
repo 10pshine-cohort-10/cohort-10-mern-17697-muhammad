@@ -1,0 +1,135 @@
+body {
+  background-color: #f1f7ed;
+}
+#topbar {
+  padding-top: 1rem;
+  display: flex;
+  align-items: center;
+  max-height: 7vh;
+}
+#searchbar {
+  position: relative;
+  width: 400px;
+  margin-left: 4rem;
+}
+#searchbar input {
+  border: none;
+  width: 100%;
+  background-color: #e3ecde;
+  height: 2.5rem;
+  border-radius: 0.5rem;
+  padding-left: 40px;
+}
+#searchIcon {
+  position: absolute;
+  transform: translateY(-50%);
+  left: 10px;
+  top: 50%;
+  pointer-events: none;
+}
+#footer {
+  margin-left: auto;
+  margin-right: 1.5rem;
+}
+#status {
+  margin-right: 3rem;
+}
+
+.btn span {
+  color: black;
+  padding: 5px;
+}
+#trash {
+  margin-right: 1.5rem;
+  border-color: transparent;
+}
+#trash:hover {
+  background-color: #ff9b54;
+}
+#main {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+}
+#hero {
+  width: 70%;
+  height: 15vh;
+  background-color: #36453a;
+  border-radius: 2rem;
+  color: white;
+  display: flex;
+  align-items: center;
+}
+#greet {
+  margin: 1rem 0 0 1rem;
+}
+#stats {
+  display: flex;
+  margin-left: 23rem;
+  gap: 2rem;
+  color: #3c483c;
+}
+.statitem {
+  height: 4rem;
+  width: 5rem;
+  border-radius: 1rem;
+  display: grid;
+  place-items: center;
+}
+.statitem h3 {
+  margin: 5px 0 0 0;
+}
+
+.note-editor {
+  margin: 20px auto;
+}
+
+.note-collapsed,
+.note-expanded {
+  background-color: #e1e9dc;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  padding: 14px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  width: 40vw;
+}
+
+.note-collapsed {
+  cursor: text;
+  color: #777;
+}
+
+.note-expanded input,
+.note-expanded textarea {
+  background-color: #e1e9dc;
+  display: block;
+  width: 100%;
+  border: none;
+  outline: none;
+  padding: 10px 0;
+  resize: none;
+}
+
+.note-expanded input {
+  font-weight: 600;
+  font-size: 18px;
+}
+
+.note-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+#card-container {
+  display: grid;
+  max-width: 80vw;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+.card {
+  width: 100%;
+  height: fit-content;
+  min-height: 5rem;
+  cursor: pointer;
+}

@@ -41,7 +41,7 @@ router.post("/signup", async (req: Request, res: Response) => {
   } catch (err: any) {
     if (err.code == 11000)
       return res.status(409).json({ message: "Email already registered!" });
-    logger.error({err},"Database Issue")
+    logger.error({ err }, "Database Issue");
     res.status(500).json({ message: "Server failure" });
   }
 });
@@ -58,13 +58,14 @@ router.post("/login", async (req: Request, res: Response) => {
   if (await bcrypt.compare(password, found.password)) {
     req.session.regenerate((err) => {
       if (err) {
-        logger.error({err},"Error Regenerating the Session")
+        logger.error({ err }, "Error Regenerating the Session");
         return res.status(500).json({ message: "Server failure" });
       }
       req.session.userId = found._id.toString();
+      req.session.userName = found.name;
       req.session.save((err) => {
         if (err) {
-          logger.error({err},"Error saving Session to store")
+          logger.error({ err }, "Error saving Session to store");
           return res.status(500).json({ message: "Server failure" });
         }
         return res.status(200).json({
@@ -78,8 +79,8 @@ router.post("/login", async (req: Request, res: Response) => {
 router.get("/logout", isAuthenticated, (req: Request, res: Response) => {
   req.session.destroy((err) => {
     if (err) {
-      logger.error({err},"Error Destroying Session")
-      return res.status(500).json({ message: "Failed to Logout" })
+      logger.error({ err }, "Error Destroying Session");
+      return res.status(500).json({ message: "Failed to Logout" });
     }
     res.clearCookie("notes.sid");
     return res.json({ message: "Logout Successful!" });

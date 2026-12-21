@@ -7,6 +7,8 @@ import authRoutes from "./routes/auth.routes.js";
 import logger from "./utils/logger.js";
 import cors from "cors";
 import { pinoHttp } from "pino-http";
+import { isAuthenticated } from "./routes/auth.routes.js";
+import noteRoutes from "./routes/notes.routes.js"
 
 dotenv.config();
 const app = express();
@@ -59,6 +61,7 @@ app.use(
 );
 
 app.use("/auth", authRoutes);
+app.use("/notes",isAuthenticated,noteRoutes)
 
 app.listen(process.env.PORT, () =>
   logger.info(`Server running on port ${process.env.PORT}`),
