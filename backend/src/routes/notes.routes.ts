@@ -2,15 +2,14 @@ import type { Request, Response } from "express";
 import { Types } from "mongoose";
 import { Router } from "express";
 import Note from "../models/Notes.js";
-import User from "../models/User.js";
 import logger from "../utils/logger.js";
 import { z } from "zod";
 
 const noteSchema = z.object({
-  title: z.string(),
+  title: z.string().trim().max(200),
   content: z.string(),
-  isPinned:z.boolean().optional(),
-  isArchived:z.boolean().optional()
+  isPinned: z.boolean().optional(),
+  isArchived: z.boolean().optional(),
 });
 const idSchema = z
   .string()
@@ -26,7 +25,7 @@ router.get("/", async (req: Request, res: Response) => {
     });
     const notes = result.map((e) => {
       return {
-        id:e._id,
+        id: e._id,
         title: e.title,
         content: e.content,
         isPinned: e.isPinned,
@@ -41,7 +40,7 @@ router.get("/", async (req: Request, res: Response) => {
         count: result.length,
         numPinned: result.filter((e) => e.isPinned).length,
       },
-      notes:notes
+      notes: notes,
     });
   } catch (err: unknown) {
     logger.error({ err }, "Error Fetching Notes");
@@ -108,6 +107,7 @@ router.delete("/:noteId", async (req: Request, res: Response) => {
   try {
     const ops = await Note.deleteOne({
       _id: noteId,
+      userId: new Types.ObjectId(req.session.userId),
     });
     if (ops.deletedCount == 0)
       return res.status(400).json({ message: "Note not found" });
@@ -134,17 +134,25 @@ router.patch("/:noteId", async (req: Request, res: Response) => {
       details: idResult.error.issues,
     });
   const noteId = idResult.data;
-  const { content, title }: Note = result.data;
+  const { content, title, isPinned, isArchived } = result.data;
   try {
     const note = await Note.updateOne(
       {
         _id: new Types.ObjectId(noteId),
+        userId: new Types.ObjectId(req.session.userId),
       },
       {
         title,
         content,
+        ...(isPinned !== undefined && { isPinned }),
+        ...(isArchived !== undefined && { isArchived }),
       },
     );
+    if (note.matchedCount === 0) {
+      return res.status(404).json({
+        message: "Note not found",
+      });
+    }
     res.json({
       message: "Note Updated",
     });

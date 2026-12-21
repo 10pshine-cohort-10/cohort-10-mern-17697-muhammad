@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   GETRequestHandler,
   POSTRequestHandler,
@@ -13,6 +13,7 @@ interface NoteMeta {
   info: Record<string, string | number>;
   notes?: Note[];
 }
+
 interface Note {
   id: string;
   title: string;
@@ -22,24 +23,51 @@ interface Note {
   createdAt: Date;
   updatedAt: Date;
 }
+
 type StatusIconOptions = "cloud-check.png" | "cloud-x.png" | "repeat.png";
+
+interface QueuedDraft {
+  data: NotePayload;
+  session: number;
+}
+
 export default function HomeScreen() {
   const navigate = useNavigate();
+
   const [expanded, setExpanded] = useState(false);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [noteId, setNoteId] = useState("");
   const [isTrash, setIsTrash] = useState(false);
-  //Title and content were changed as part of some internal logic so don't send the request
-  const [internal, setInternal] = useState(false);
   const [notes, setNotes] = useState<NoteMeta | null>(null);
   const [statusIcon, setStatusIcon] =
     useState<StatusIconOptions>("cloud-check.png");
+
+  // Debounce management
+  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Save serialization
+  const saveInFlight = useRef(false);
+  const queuedDraft = useRef<QueuedDraft | null>(null);
+
+  // Editor identity management
+  const activeNoteId = useRef("");
+  const editorSession = useRef(0);
+
+  const cancelPendingSave = () => {
+    if (debounceTimer.current !== null) {
+      clearTimeout(debounceTimer.current);
+      debounceTimer.current = null;
+    }
+  };
+
   async function fetchNotes() {
     const result = await GETRequestHandler("/notes");
+
     if (Array.isArray(result)) {
       const [status, data] = result;
-      if (status == 200) {
+
+      if (status === 200) {
         setNotes(data as NoteMeta);
       }
     }
@@ -48,13 +76,24 @@ export default function HomeScreen() {
   useEffect(() => {
     document.title = "Home";
     fetchNotes();
+
+    return () => {
+      cancelPendingSave();
+    };
   }, []);
 
   useEffect(() => {
     if (!expanded) return;
-    const timer = setTimeout(saveNote, 1000);
-    return () => clearTimeout(timer);
-  }, [title, content]);
+
+    cancelPendingSave();
+
+    debounceTimer.current = setTimeout(() => {
+      debounceTimer.current = null;
+      void saveNote();
+    }, 1000);
+
+    return () => cancelPendingSave();
+  }, [title, content, expanded, noteId]);
 
   const updateStatusIcon = (icon: StatusIconOptions) => {
     setTimeout(() => {
@@ -62,33 +101,144 @@ export default function HomeScreen() {
     }, 500);
   };
 
-  async function saveNote() {
+  // Serialized save queue
+  async function saveNote(): Promise<boolean> {
     const data: NotePayload = { title, content };
+    const session = editorSession.current;
 
-    if (!title.trim() && !content.trim()) return;
+    if (!title.trim() && !content.trim()) return true;
 
-    setStatusIcon("repeat.png");
-
-    if (!noteId) {
-      const result = await POSTRequestHandler<NotePayload>("/notes", data);
-
-      if (Array.isArray(result) && result[0] === 201) {
-        setNoteId((result[1] as { noteId: string }).noteId);
-        updateStatusIcon("cloud-check.png");
-        return;
-      }
-
-      updateStatusIcon("cloud-x.png");
-    } else {
-      const result = await PATCHRequestHandler(`/notes/${noteId}`, data);
-
-      if (Array.isArray(result) && result[0] === 200) {
-        updateStatusIcon("cloud-check.png");
-      } else {
-        updateStatusIcon("cloud-x.png");
-      }
+    // Never start another request while one is running.
+    if (saveInFlight.current) {
+      queuedDraft.current = { data, session };
+      return false;
     }
+
+    saveInFlight.current = true;
+
+    let next: QueuedDraft | null = { data, session };
+    let allSuccessful = true;
+
+    try {
+      while (next) {
+        // Discard stale editor work without discarding newer queued work.
+        if (next.session !== editorSession.current) {
+          next = queuedDraft.current;
+          queuedDraft.current = null;
+          continue;
+        }
+
+        setStatusIcon("repeat.png");
+
+        const id = activeNoteId.current;
+        let success = false;
+
+        if (!id) {
+          const result = await POSTRequestHandler<NotePayload>(
+            "/notes",
+            next.data,
+          );
+
+          if (Array.isArray(result) && result[0] === 201) {
+            const newId = (result[1] as { noteId: string }).noteId;
+
+            // Only update the currently active editor.
+            if (next.session === editorSession.current) {
+              activeNoteId.current = newId;
+              setNoteId(newId);
+              updateStatusIcon("cloud-check.png");
+            }
+
+            success = true;
+          }
+        } else {
+          const result = await PATCHRequestHandler(`/notes/${id}`, next.data);
+
+          if (Array.isArray(result) && result[0] === 200) {
+            if (next.session === editorSession.current) {
+              updateStatusIcon("cloud-check.png");
+            }
+
+            success = true;
+          }
+        }
+
+        if (!success) {
+          allSuccessful = false;
+
+          if (next.session === editorSession.current) {
+            updateStatusIcon("cloud-x.png");
+          }
+        }
+
+        // Pick up the latest draft submitted during the request.
+        next = queuedDraft.current;
+        queuedDraft.current = null;
+      }
+    } catch (error) {
+      console.error("Failed to save note:", error);
+      allSuccessful = false;
+      updateStatusIcon("cloud-x.png");
+    } finally {
+      saveInFlight.current = false;
+    }
+
+    return allSuccessful;
   }
+
+  // Start a new editor session.
+  const openNewNote = () => {
+    cancelPendingSave();
+
+    editorSession.current++;
+    activeNoteId.current = "";
+    queuedDraft.current = null;
+
+    setTitle("");
+    setContent("");
+    setNoteId("");
+    setExpanded(true);
+  };
+
+  // Open an existing note in a new editor session.
+  const openExistingNote = (note: Note) => {
+    cancelPendingSave();
+
+    editorSession.current++;
+    activeNoteId.current = note.id;
+    queuedDraft.current = null;
+
+    setTitle(note.title);
+    setContent(note.content);
+    setNoteId(note.id);
+    setExpanded(true);
+  };
+
+  // Close the editor after all saves for this session finish.
+  const closeEditor = async () => {
+    cancelPendingSave();
+
+    const success = await saveNote();
+
+    // If another save was already running, wait for its queue.
+    while (saveInFlight.current) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 20));
+    }
+
+    if (!success) {
+      return;
+    }
+
+    await fetchNotes();
+
+    cancelPendingSave();
+    setExpanded(false);
+
+    editorSession.current++;
+    activeNoteId.current = "";
+    queuedDraft.current = null;
+  };
+
   return (
     <>
       <div id="topbar">
@@ -98,7 +248,9 @@ export default function HomeScreen() {
           width={70}
           style={{ display: "inline" }}
         />
+
         <h4 style={{ marginTop: "1rem" }}>Notes</h4>
+
         <div id="searchbar">
           <img
             src="icons/magnifying-glass.png"
@@ -108,8 +260,10 @@ export default function HomeScreen() {
           />
           <input type="text" placeholder="Search notes" />
         </div>
+
         <div id="footer">
           <img src={`icons/${statusIcon}`} id="status" height={30} width={30} />
+
           <button
             className="btn btn-outline-primary"
             id="trash"
@@ -124,6 +278,7 @@ export default function HomeScreen() {
               width={25}
             />
           </button>
+
           <HoldButton
             backgroundColor="#27272a"
             fillColor="#dc3745"
@@ -150,6 +305,7 @@ export default function HomeScreen() {
                   return;
                 }
               }
+
               alert("Oops! Failed to Logout");
             }}
           >
@@ -157,13 +313,16 @@ export default function HomeScreen() {
           </HoldButton>
         </div>
       </div>
+
       <hr />
+
       <div id="main">
         <div id="hero">
           <div id="greet">
             <h2 style={{ margin: 0 }}>
               {getGreeting()} {notes?.info["userName"]}
             </h2>
+
             <p>
               You{" "}
               {notes?.info["count"] == 0
@@ -171,11 +330,13 @@ export default function HomeScreen() {
                 : `have ${notes?.info["count"]} note${notes?.info["count"] == 1 ? "" : "s"}.`}
             </p>
           </div>
+
           <div id="stats">
             <div className="statitem" style={{ backgroundColor: "#ff9b54" }}>
               <h3>{notes?.info["count"]}</h3>
               <p>Notes</p>
             </div>
+
             <div
               className="statitem"
               style={{ backgroundColor: "#b9314f", color: "white" }}
@@ -185,19 +346,12 @@ export default function HomeScreen() {
             </div>
           </div>
         </div>
+
         <div className="note-editor">
           {!expanded ? (
-            <div
-              className="note-collapsed"
-              onClick={() => {
-                setTitle("");
-                setContent("");
-                setNoteId("");
-                setExpanded(true);
-              }}
-            >
+            <button className="note-collapsed" onClick={openNewNote}>
               Take a note...
-            </div>
+            </button>
           ) : (
             <div className="note-expanded">
               <input
@@ -216,53 +370,62 @@ export default function HomeScreen() {
 
               <div className="note-actions">
                 <button
-                  onClick={async () => {
-                    await saveNote();
-                    fetchNotes();
-                    setExpanded(false);
-                  }}
+                  onClick={closeEditor}
                   className="btn btn-outline-danger"
                 >
                   Close
                 </button>
+                {statusIcon === "cloud-x.png" && (
+                  <button
+                    onClick={() => {
+                      void saveNote();
+                    }}
+                    className="btn btn-outline-primary"
+                  >
+                    Retry Save
+                  </button>
+                )}
               </div>
             </div>
           )}
         </div>
+
         <div id="card-container">
           {notes?.notes &&
             notes.notes.map((n) => (
-              <div
+              <button
+                type="button"
                 className="card"
-                onClick={() => {
-                  setInternal(true);
-                  setTitle(n.title);
-                  setContent(n.content);
-                  setNoteId(n.id);
-                  setExpanded(true);
-                }}
+                key={n.id}
+                onClick={() => openExistingNote(n)}
               >
                 <div className="card-body">
                   <h5 className="card-title">{n.title}</h5>
+
                   <h6 className="card-subtitle mb-2 text-muted">
                     Last Updated: {timeFormatter(n.updatedAt)}
                   </h6>
+
                   <p className="card-text">{n.content}</p>
                 </div>
-              </div>
+              </button>
             ))}
         </div>
       </div>
     </>
   );
 }
+
 function getGreeting() {
   const hr = new Date().getHours();
+
   if (hr > 5 && hr < 12) return "Good morning,";
   if (hr < 15) return "Good afternoon,";
   if (hr < 20) return "Good evening,";
+
   return "Cooking up late?";
 }
+
 function timeFormatter(time: Date): string {
   const date = new Date(time);
   const diff = Date.now() - date.getTime();

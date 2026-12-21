@@ -97,6 +97,7 @@ body {
 .note-collapsed {
   cursor: text;
   color: #777;
+  text-align: left;
 }
 
 .note-expanded input,
@@ -132,4 +133,5 @@ body {
   height: fit-content;
   min-height: 5rem;
   cursor: pointer;
+   text-align: left;
 }

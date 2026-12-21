@@ -1,3 +1,4 @@
+
 import pino from "pino";
 
 const logger = pino({
@@ -16,6 +17,7 @@ const logger = pino({
     paths: [
       "req.headers.authorization",
       "req.headers.cookie",
+      'res.headers["set-cookie"]',
       "password",
       "*.password",
       "token",
