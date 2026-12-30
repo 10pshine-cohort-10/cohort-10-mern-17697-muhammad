@@ -1,7 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { POSTRequestHandler, type LoginPayload } from "./api";
-import "./loginScreen.css";
+import "./styles/loginScreen.css";
 
 export default function LoginScreen() {
   const navigate = useNavigate();
@@ -21,7 +21,6 @@ export default function LoginScreen() {
         email: String(formdata.get("email") ?? ""),
         password: String(formdata.get("password") ?? ""),
       },
-      "include",
     );
     if (Array.isArray(result)) {
       const [status, _] = result;

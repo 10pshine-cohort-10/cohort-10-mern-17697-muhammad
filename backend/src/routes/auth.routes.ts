@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import express from "express";
 import bcrypt from "bcrypt";
 import User from "../models/User.js";
+import logger from "../utils/logger.js";
 import { z } from "zod";
 
 const router = express.Router();
@@ -15,7 +16,7 @@ const credentialSchema = z.object({
   password: z.string(),
 });
 type UserPayload = z.infer<typeof userSchema>;
-type CredentialPaylod = z.infer<typeof credentialSchema>;
+type CredentialPayload = z.infer<typeof credentialSchema>;
 
 export function isAuthenticated(
   req: Request,
@@ -40,6 +41,7 @@ router.post("/signup", async (req: Request, res: Response) => {
   } catch (err: any) {
     if (err.code == 11000)
       return res.status(409).json({ message: "Email already registered!" });
+    logger.error({ err }, "Database Issue");
     res.status(500).json({ message: "Server failure" });
   }
 });
@@ -50,17 +52,20 @@ router.post("/login", async (req: Request, res: Response) => {
     return res.status(400).json({
       details: result.error.issues,
     });
-  const { email, password }: CredentialPaylod = result.data;
+  const { email, password }: CredentialPayload = result.data;
   const found = await User.findOne({ email });
   if (!found) return res.status(401).json({ message: "Invalid Credentials" });
   if (await bcrypt.compare(password, found.password)) {
     req.session.regenerate((err) => {
       if (err) {
+        logger.error({ err }, "Error Regenerating the Session");
         return res.status(500).json({ message: "Server failure" });
       }
       req.session.userId = found._id.toString();
+      req.session.userName = found.name;
       req.session.save((err) => {
         if (err) {
+          logger.error({ err }, "Error saving Session to store");
           return res.status(500).json({ message: "Server failure" });
         }
         return res.status(200).json({
@@ -73,7 +78,10 @@ router.post("/login", async (req: Request, res: Response) => {
 
 router.get("/logout", isAuthenticated, (req: Request, res: Response) => {
   req.session.destroy((err) => {
-    if (err) return res.status(500).json({ message: "Failed to Logout" });
+    if (err) {
+      logger.error({ err }, "Error Destroying Session");
+      return res.status(500).json({ message: "Failed to Logout" });
+    }
     res.clearCookie("notes.sid");
     return res.json({ message: "Logout Successful!" });
   });

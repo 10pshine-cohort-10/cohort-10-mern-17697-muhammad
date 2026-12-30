@@ -1,4 +1,4 @@
-import "./authScreen.css";
+import "./styles/authScreen.css";
 import "./components/Aurora";
 import GradientText from "./components/GradientText";
 import Aurora from "./components/Aurora";
